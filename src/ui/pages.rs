@@ -3162,6 +3162,20 @@ fn settings_mini(app: &mut App, ui: &mut Ui) {
             }
         });
         divider(ui);
+        setting_row(ui, tr!("settings-mini-on-minimize"), Some(tr!("settings-mini-on-minimize-desc")), |ui| {
+            toggle(ui, &mut app.mini.on_minimize, tr!("settings-mini-on-minimize"));
+        });
+        divider(ui);
+        setting_row(ui, tr!("settings-mini-on-blur"), Some(tr!("settings-mini-on-blur-desc")), |ui| {
+            toggle(ui, &mut app.mini.on_blur, tr!("settings-mini-on-blur"));
+        });
+        divider(ui);
+        ui.add_enabled_ui(app.mini.on_minimize || app.mini.on_blur, |ui| {
+            setting_row(ui, tr!("settings-mini-auto-only-playing"), Some(tr!("settings-mini-auto-only-playing-desc")), |ui| {
+                toggle(ui, &mut app.mini.auto_only_playing, tr!("settings-mini-auto-only-playing"));
+            });
+        });
+        divider(ui);
         setting_row(ui, tr!("settings-keep-on-top"), Some(tr!("settings-keep-on-top-desc")), |ui| {
             let mut on = app.mini.pinned;
             if toggle(ui, &mut on, tr!("settings-keep-on-top")).changed() {
@@ -3363,6 +3377,22 @@ fn settings_updates(app: &mut App, ui: &mut Ui) {
                 _ => check = pill(ui, tr!("settings-check-now"), None, false).clicked(),
             }
         });
+        // The original project: announced, never installed (it doesn't have this fork's changes).
+        if installed {
+            let upstream = app.updater.as_ref().and_then(|u| u.upstream());
+            let desc = match &upstream {
+                Some(v) => tr!("settings-upstream-available", version = v.as_str()),
+                None => tr!("settings-upstream-current", version = crate::update::UPSTREAM_BASE),
+            };
+            divider(ui);
+            setting_row(ui, tr!("settings-upstream"), Some(&desc), |ui| {
+                if let Some(v) = &upstream
+                    && pill(ui, tr!("settings-upstream-see"), None, false).clicked()
+                {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(format!("{}/tag/v{v}", crate::update::UPSTREAM_RELEASES)));
+                }
+            });
+        }
         // The other kind of Linux install, still there beside this one.
         if let Some((kind, cmd)) = crate::update::other_copy() {
             divider(ui);

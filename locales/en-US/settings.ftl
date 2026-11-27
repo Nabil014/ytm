@@ -297,6 +297,12 @@ settings-mini-cover-bg = Cover art background
 settings-mini-cover-bg-desc = The song's cover art fills the mini player card, dimmed behind the lyrics and controls.
 settings-mini-cover-blur = Cover blur index
 settings-mini-cover-opacity = Cover opacity
+settings-mini-on-minimize = Open when minimizing
+settings-mini-on-minimize-desc = Minimizing the window shrinks it to the mini player instead of hiding it.
+settings-mini-on-blur = Open when switching to another app
+settings-mini-on-blur-desc = When the window loses focus, it shrinks to the mini player. It stays as it is while signing in or in full screen.
+settings-mini-auto-only-playing = Only while playing
+settings-mini-auto-only-playing-desc = The two options above open the mini player only while a song is playing. Paused or stopped, the window minimizes or stays as usual.
 settings-keep-on-top = Keep on top
 settings-keep-on-top-desc = The mini player stays above other windows.
 settings-pill-mini-player-restart-desc = The mini player changes style from the next start.
@@ -502,6 +508,11 @@ settings-update-downloading = Downloading { $version }… { $percent }%
 settings-update-ready = Version { $version } is ready. It installs when you close ytm-rs.
 settings-update-available = Version { $version } is out. { $step }
 settings-update-failed = Couldn't check for updates: { $error }
+settings-upstream = Original project
+settings-upstream-current = Up to date with the original project's { $version }.
+settings-upstream-available = The original project released { $version }. It isn't installed on its own, since it doesn't have your changes: merge it into your fork and publish your version.
+settings-upstream-see = See
+settings-upstream-toast = The original project released { $version }
 settings-update-rate-limited = { $minutes ->
     [one] GitHub is limiting update checks from your network. Try again in { $minutes } minute.
    *[other] GitHub is limiting update checks from your network. Try again in { $minutes } minutes.

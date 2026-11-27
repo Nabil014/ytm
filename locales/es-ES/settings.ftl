@@ -265,6 +265,12 @@ settings-mini-cover-bg = Fondo con la portada
 settings-mini-cover-bg-desc = La portada de la canción llena la tarjeta del mini reproductor, atenuada detrás de las letras y los controles.
 settings-mini-cover-blur = Índice de desenfoque de la portada
 settings-mini-cover-opacity = Opacidad de la portada
+settings-mini-on-minimize = Abrir al minimizar
+settings-mini-on-minimize-desc = Al minimizar la ventana, se achica al mini reproductor en lugar de esconderse.
+settings-mini-on-blur = Abrir al cambiar a otra aplicación
+settings-mini-on-blur-desc = Cuando la ventana pierde el foco, se achica al mini reproductor. No pasa mientras inicias sesión ni en pantalla completa.
+settings-mini-auto-only-playing = Solo mientras suena música
+settings-mini-auto-only-playing-desc = Las dos opciones de arriba abren el mini reproductor solo si hay una canción sonando. En pausa o sin nada, la ventana se minimiza o queda como siempre.
 settings-keep-on-top = Mantener encima
 settings-keep-on-top-desc = El mini reproductor se queda por encima de otras ventanas.
 settings-pill-mini-player-restart-desc = El mini reproductor cambia de estilo en el próximo inicio.
@@ -438,6 +444,11 @@ settings-update-downloading = Descargando { $version }… { $percent }%
 settings-update-ready = La versión { $version } está lista. Se instala al cerrar ytm-rs.
 settings-update-available = La versión { $version } está disponible. { $step }
 settings-update-failed = No se pudieron buscar actualizaciones: { $error }
+settings-upstream = Proyecto original
+settings-upstream-current = Al día con la versión { $version } del proyecto original.
+settings-upstream-available = El proyecto original publicó la versión { $version }. No se instala sola porque no tiene tus cambios: súmala a tu fork y publica tu versión.
+settings-upstream-see = Ver
+settings-upstream-toast = El proyecto original publicó la versión { $version }
 settings-update-rate-limited = { $minutes ->
     [one] GitHub está limitando las búsquedas de actualizaciones desde tu red. Inténtalo de nuevo en { $minutes } minuto.
    *[other] GitHub está limitando las búsquedas de actualizaciones desde tu red. Inténtalo de nuevo en { $minutes } minutos.

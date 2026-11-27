@@ -336,7 +336,8 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" files/* --clobber
             gh release edit "$GITHUB_REF_NAME" --draft=false --latest="$([ -n "$HOLD_LATEST" ] && echo false || echo true)"
           else
-            gh release create "$GITHUB_REF_NAME" files/* --draft --title "ytm-rs ${GITHUB_REF_NAME#v}" --notes ""
+            # Every file is attached by now: published at once, notes from the commits.
+            gh release create "$GITHUB_REF_NAME" files/* --title "ytm-rs ${GITHUB_REF_NAME#v}" --generate-notes --latest
           fi
 
   nightly:

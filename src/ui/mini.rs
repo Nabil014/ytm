@@ -35,6 +35,9 @@ const MAX_W: f32 = 720.0;
 const PINNED_BY_DEFAULT: bool = true;
 /// What the strip's × does.
 const CLOSE: CloseButton = CloseButton::LikeFullWindow;
+/// How long the full window stays in the background before "On losing focus" opens the
+/// mini player, in seconds.
+const BLUR_DELAY: f64 = 0.8;
 /// From the work area's corner, the first time.
 const MARGIN: f32 = 16.0;
 const RATING_ICON_SIZE: f32 = 17.0;
@@ -477,6 +480,18 @@ pub struct Mini {
     pub cover_bg: bool,
     /// The collapsed pill keeps its hover width while lyrics are showing.
     pub pill_extended: bool,
+    /// Minimizing the full window opens the mini player instead.
+    pub on_minimize: bool,
+    /// The full window going to the background opens the mini player.
+    pub on_blur: bool,
+    /// Those two only while music is playing.
+    pub auto_only_playing: bool,
+    /// The window was minimized last frame (to see it happen).
+    was_minimized: bool,
+    /// When the full window lost the focus, while it stays without it.
+    blur_since: Option<f64>,
+    /// Minimized with "On minimize": brought back first, then the mini player once it's up.
+    unminimizing: Option<f64>,
     /// How blurred the card's cover background is, 0–10 (0: sharp).
     pub cover_blur: f32,
     /// How visible the card's cover background is, in percent.
@@ -557,6 +572,12 @@ impl Mini {
             lyrics_autohide: get("mini_lyrics_autohide").is_none_or(|v| v == "1"),
             cover_bg: get("mini_cover_bg").is_none_or(|v| v == "1"),
             pill_extended: get("mini_pill_extended").is_some_and(|v| v == "1"),
+            on_minimize: get("mini_on_minimize").is_some_and(|v| v == "1"),
+            on_blur: get("mini_on_blur").is_some_and(|v| v == "1"),
+            auto_only_playing: get("mini_auto_only_playing").is_none_or(|v| v == "1"),
+            was_minimized: false,
+            blur_since: None,
+            unminimizing: None,
             cover_blur: get("mini_cover_blur").and_then(|v| v.parse::<f32>().ok()).unwrap_or(3.0).clamp(0.0, 10.0),
             cover_opacity: get("mini_cover_opacity").and_then(|v| v.parse::<f32>().ok()).unwrap_or(69.0).clamp(0.0, 100.0),
             cover_tex: None,
@@ -729,6 +750,9 @@ impl Mini {
         storage.set_string("mini_lyrics_autohide", if self.lyrics_autohide { "1" } else { "0" }.into());
         storage.set_string("mini_cover_bg", if self.cover_bg { "1" } else { "0" }.into());
         storage.set_string("mini_pill_extended", if self.pill_extended { "1" } else { "0" }.into());
+        storage.set_string("mini_on_minimize", if self.on_minimize { "1" } else { "0" }.into());
+        storage.set_string("mini_on_blur", if self.on_blur { "1" } else { "0" }.into());
+        storage.set_string("mini_auto_only_playing", if self.auto_only_playing { "1" } else { "0" }.into());
         storage.set_string("mini_cover_blur", self.cover_blur.to_string());
         storage.set_string("mini_cover_opacity", self.cover_opacity.to_string());
         let strip_key = if pill_active() { "mini_pill_window" } else { "mini_window" };
@@ -845,6 +869,50 @@ impl Mini {
         }
         self.switch = Some(Switch { to_mini, step, since: now, from: ctx.content_rect().size() });
         ctx.request_repaint();
+    }
+
+    /// Whether the full window should go to the mini player by itself now: it was just
+    /// minimized (with "On minimize"), or it has been in the background a moment (with
+    /// "On losing focus"). `quiet`: the window is in the tray, full screen or busy with a
+    /// sign-in, or nothing is playing with "Only while playing", when neither applies.
+    pub fn auto_open(&mut self, ctx: &egui::Context, now: f64, quiet: bool) -> bool {
+        let (minimized, focused) = ctx.input(|i| (i.viewport().minimized == Some(true), i.viewport().focused));
+        let just_minimized = minimized && !self.was_minimized;
+        self.was_minimized = minimized;
+        let full = !self.active() && self.switch.is_none() && self.wanted.is_none() && !quiet;
+        if !full {
+            self.blur_since = None;
+            self.unminimizing = None;
+            return false;
+        }
+        // The switch reads the window's size and maximized state, which a minimized window
+        // doesn't have: it starts once the window is back (or after a moment regardless).
+        if let Some(since) = self.unminimizing {
+            if !minimized || now - since > 0.5 {
+                self.unminimizing = None;
+                return true;
+            }
+            ctx.request_repaint_after(Duration::from_millis(16));
+            return false;
+        }
+        if self.on_minimize && just_minimized {
+            ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+            self.unminimizing = Some(now);
+            ctx.request_repaint();
+            return false;
+        }
+        // A short wait: a menu, a dialog or a click on the taskbar takes the focus a moment.
+        if self.on_blur && !minimized && focused == Some(false) {
+            let since = *self.blur_since.get_or_insert(now);
+            if now - since >= BLUR_DELAY {
+                self.blur_since = None;
+                return true;
+            }
+            ctx.request_repaint_after(Duration::from_millis(100));
+        } else {
+            self.blur_since = None;
+        }
+        false
     }
 
     pub fn set_pinned(&mut self, ctx: &egui::Context, on: bool) {
@@ -1258,7 +1326,7 @@ pub fn pill(app: &mut App, ui: &mut Ui, now: f64) {
     let was = ctx.data(|d| d.get_temp::<f32>(width_id)).unwrap_or(PILL_REST);
     let over = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| pill_rect(r, was, low).contains(p));
     // The keyboard opens it too, or Tab would land on buttons nobody can see.
-    let focused = ctx.memory(|m| m.focused()).is_some_and(|f| ["prev", "play", "next", "lyrics", "card", "close"].iter().any(|k| pill_btn(k) == f));
+    let focused = ctx.memory(|m| m.focused()).is_some_and(|f| ["prev", "play", "next", "full", "card", "close"].iter().any(|k| pill_btn(k) == f));
     let active = over || focused || card_on;
     // A toast takes the text's place, with the pill opened for the room, until it's pointed at.
     let toast = app.toast.as_ref().filter(|_| !active).map(|(msg, _)| msg.clone());
@@ -1463,15 +1531,17 @@ fn pill_row(app: &mut App, ui: &mut Ui, rect: Rect, reveal: f32, toast: Option<S
     let right = rect.right();
     // Which way it'll open from here, while the window is the pill's.
     let up = if app.mini.tall { app.mini.up } else { app.mini.opens_up(&ctx) };
+    let full_name = crate::tr!("player-with-shortcut", action = crate::tr!("player-full-window"), key = "Ctrl+M");
     let mut buttons = vec![(113.0 + shift + extra, icon::SKIP_BACK, "prev", crate::tr!("ui-previous")), (47.0 + shift + extra, icon::SKIP_FORWARD, "next", crate::tr!("ui-next")), (21.0, icon::X, "close", crate::tr!("ui-close"))];
     if CARD {
         let (glyph, name) = if in_card { (icon::CHEVRON_UP, crate::tr!("player-less")) } else if up { (icon::CHEVRON_UP, crate::tr!("player-more")) } else { (icon::CHEVRON_DOWN, crate::tr!("player-more")) };
         buttons.push((47.0, glyph, "card", name));
     }
     if !in_card {
-        // Left of the expand chevron: prev, play, next, lyrics, more, close. The mic
-        // takes the card button's slot where there is no card button (Linux/macOS).
-        buttons.push((47.0 + shift, icon::MIC_VOCAL, "lyrics", crate::tr!("settings-lyrics")));
+        // Left of the expand chevron: prev, play, next, full window, more, close. The full
+        // window takes the card button's slot where there is no card button (Linux/macOS).
+        // Lyrics stay on the card's own button and on the full window's.
+        buttons.push((47.0 + shift, icon::MAXIMIZE_2, "full", full_name.as_str()));
     }
     for (dx, glyph, key, name) in buttons {
         let center = pos2(right - dx, cy);
@@ -1480,14 +1550,13 @@ fn pill_row(app: &mut App, ui: &mut Ui, rect: Rect, reveal: f32, toast: Option<S
         if hot {
             ui.painter().circle_filled(center, 13.0, theme::glass(0.12));
         }
-        let active_lyrics = key == "lyrics" && app.mini.lyrics;
-        let color = if active_lyrics { app.accent_color() } else if hot { theme::text() } else { theme::text_dim() };
-        icon_at(ui, center, glyph, if key == "close" { 13.0 } else { 16.0 }, color.gamma_multiply(reveal));
+        let color = if hot { theme::text() } else { theme::text_dim() };
+        icon_at(ui, center, glyph, if key == "close" || key == "full" { 13.0 } else { 16.0 }, color.gamma_multiply(reveal));
         if resp.clicked() {
             match key {
                 "prev" if enabled => app.prev(),
                 "next" if enabled => app.next(),
-                "lyrics" => app.mini.lyrics = !app.mini.lyrics,
+                "full" => app.actions.push(Action::Mini(false)),
                 "card" => app.mini.set_card(&ctx, !in_card),
                 "close" => close_window(app, &ctx),
                 _ => {}

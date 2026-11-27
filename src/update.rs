@@ -59,9 +59,17 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
 
-const ALL_RELEASES: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases";
-const BY_TAG: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases/tags/v";
-pub const RELEASES: &str = "https://github.com/grapedjuice/ytm-rs/releases";
+const ALL_RELEASES: &str = "https://api.github.com/repos/Nabil014/ytm/releases";
+const BY_TAG: &str = "https://api.github.com/repos/Nabil014/ytm/releases/tags/v";
+pub const RELEASES: &str = "https://github.com/Nabil014/ytm/releases";
+
+/// The original project this fork comes from. Its releases are only announced (see
+/// [`Updater::upstream`]), never installed: they don't have this fork's changes.
+const UPSTREAM_ALL_RELEASES: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases";
+pub const UPSTREAM_RELEASES: &str = "https://github.com/grapedjuice/ytm-rs/releases";
+/// The original project's version this fork has caught up with. Raise it after merging a
+/// newer one, so it stops being announced.
+pub const UPSTREAM_BASE: &str = "0.4.0";
 
 /// The first argument of the staged helper (see [`apply_main`]).
 const APPLY_FLAG: &str = "--apply-update";
@@ -102,6 +110,8 @@ pub struct Updater {
     downloads: Arc<Mutex<Option<Option<u64>>>>,
     /// The nightly channel, rather than stable.
     nightly: Arc<AtomicBool>,
+    /// The original project's newest release, when it's newer than [`UPSTREAM_BASE`].
+    upstream: Arc<Mutex<Option<String>>>,
 }
 
 /// What a nightly's version has between the base version and its build number.
@@ -519,6 +529,7 @@ impl Updater {
             notes: Default::default(),
             downloads: Default::default(),
             nightly: Arc::new(AtomicBool::new(nightly)),
+            upstream: Default::default(),
         }
     }
 
@@ -534,6 +545,24 @@ impl Updater {
         }
         drop(state);
         (self.wake)();
+    }
+
+    /// A newer release of the original project than this fork has merged, if the last
+    /// check found one.
+    pub fn upstream(&self) -> Option<String> {
+        self.upstream.lock().unwrap().clone()
+    }
+
+    /// Look at the original project's releases (stable only).
+    async fn check_upstream(&self) -> anyhow::Result<()> {
+        let http = client()?;
+        let feed: serde_json::Value = github_api(&http, &format!("{UPSTREAM_ALL_RELEASES}?per_page=30")).await?.json().await?;
+        let tag = pick_release(feed, false).and_then(|r| r["tag_name"].as_str().map(str::to_owned)).unwrap_or_default();
+        let found = newer(&tag, UPSTREAM_BASE).then(|| tag.trim_start_matches('v').to_owned());
+        log::info!("update: the original project's latest is {tag}, this fork has {UPSTREAM_BASE}");
+        *self.upstream.lock().unwrap() = found;
+        (self.wake)();
+        Ok(())
     }
 
     pub fn state(&self) -> State {
@@ -648,6 +677,10 @@ impl Updater {
                     },
                 }
                 break;
+            }
+            // After this fork's own check, which matters more under the rate limit.
+            if let Err(e) = rt.block_on(this.check_upstream()) {
+                log::warn!("update: couldn't check the original project: {e:#}");
             }
         });
     }
@@ -936,7 +969,15 @@ fn open_dmg(dmg: &Path, dir: &Path) -> anyhow::Result<PathBuf> {
     std::fs::create_dir_all(&mnt)?;
     let attached = std::process::Command::new("hdiutil").args(["attach", "-nobrowse", "-readonly", "-noautoopen", "-quiet", "-mountpoint"]).arg(&mnt).arg(dmg).status()?;
     anyhow::ensure!(attached.success(), "couldn't open {}", dmg.display());
-    let copied = std::process::Command::new("ditto").arg(mnt.join("ytm-rs.app")).arg(dir.join("ytm-rs.app")).status();
+    // The bundle's name follows macos/bundle.sh ("YouTube Music.app"; "ytm-rs.app" before):
+    // the image's one real .app, not the Applications link beside it.
+    let bundle = std::fs::read_dir(&mnt).ok().into_iter().flatten().flatten().map(|e| e.path()).find(|p| {
+        p.extension().is_some_and(|x| x == "app") && std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir())
+    });
+    let copied = match bundle {
+        Some(b) => std::process::Command::new("ditto").arg(b).arg(dir.join("ytm-rs.app")).status(),
+        None => Err(std::io::Error::other("no app in the disk image")),
+    };
     let _ = std::process::Command::new("hdiutil").args(["detach", "-quiet"]).arg(&mnt).status();
     let exe = dir.join("ytm-rs.app/Contents/MacOS/ytm-rs");
     anyhow::ensure!(copied.is_ok_and(|s| s.success()) && exe.exists(), "couldn't copy the app out of {}", dmg.display());

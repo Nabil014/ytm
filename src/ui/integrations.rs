@@ -366,6 +366,10 @@ impl App {
             // An idle app doesn't repaint on its own: wake up when the next check is due.
             ctx.request_repaint_after(Duration::from_secs_f64((next - now).max(0.5) + 0.1));
         }
+        if let Some(v) = u.upstream().filter(|v| self.upstream_seen.as_ref() != Some(v)) {
+            self.upstream_seen = Some(v.clone());
+            self.toast(crate::tr!("settings-upstream-toast", version = v));
+        }
         match u.state() {
             State::Ready { version, .. } if !self.update_announced => {
                 self.update_announced = true;
