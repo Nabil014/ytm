@@ -1326,7 +1326,7 @@ pub fn pill(app: &mut App, ui: &mut Ui, now: f64) {
     let was = ctx.data(|d| d.get_temp::<f32>(width_id)).unwrap_or(PILL_REST);
     let over = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| pill_rect(r, was, low).contains(p));
     // The keyboard opens it too, or Tab would land on buttons nobody can see.
-    let focused = ctx.memory(|m| m.focused()).is_some_and(|f| ["prev", "play", "next", "lyrics", "card", "close"].iter().any(|k| pill_btn(k) == f));
+    let focused = ctx.memory(|m| m.focused()).is_some_and(|f| ["prev", "play", "next", "full", "card", "close"].iter().any(|k| pill_btn(k) == f));
     let active = over || focused || card_on;
     // A toast takes the text's place, with the pill opened for the room, until it's pointed at.
     let toast = app.toast.as_ref().filter(|_| !active).map(|(msg, _)| msg.clone());
@@ -1531,15 +1531,17 @@ fn pill_row(app: &mut App, ui: &mut Ui, rect: Rect, reveal: f32, toast: Option<S
     let right = rect.right();
     // Which way it'll open from here, while the window is the pill's.
     let up = if app.mini.tall { app.mini.up } else { app.mini.opens_up(&ctx) };
+    let full_name = crate::tr!("player-with-shortcut", action = crate::tr!("player-full-window"), key = "Ctrl+M");
     let mut buttons = vec![(113.0 + shift + extra, icon::SKIP_BACK, "prev", crate::tr!("ui-previous")), (47.0 + shift + extra, icon::SKIP_FORWARD, "next", crate::tr!("ui-next")), (21.0, icon::X, "close", crate::tr!("ui-close"))];
     if CARD {
         let (glyph, name) = if in_card { (icon::CHEVRON_UP, crate::tr!("player-less")) } else if up { (icon::CHEVRON_UP, crate::tr!("player-more")) } else { (icon::CHEVRON_DOWN, crate::tr!("player-more")) };
         buttons.push((47.0, glyph, "card", name));
     }
     if !in_card {
-        // Left of the expand chevron: prev, play, next, lyrics, more, close. The mic
-        // takes the card button's slot where there is no card button (Linux/macOS).
-        buttons.push((47.0 + shift, icon::MIC_VOCAL, "lyrics", crate::tr!("settings-lyrics")));
+        // Left of the expand chevron: prev, play, next, full window, more, close. The full
+        // window takes the card button's slot where there is no card button (Linux/macOS).
+        // Lyrics stay on the card's own button and on the full window's.
+        buttons.push((47.0 + shift, icon::MAXIMIZE_2, "full", full_name.as_str()));
     }
     for (dx, glyph, key, name) in buttons {
         let center = pos2(right - dx, cy);
@@ -1548,14 +1550,13 @@ fn pill_row(app: &mut App, ui: &mut Ui, rect: Rect, reveal: f32, toast: Option<S
         if hot {
             ui.painter().circle_filled(center, 13.0, theme::glass(0.12));
         }
-        let active_lyrics = key == "lyrics" && app.mini.lyrics;
-        let color = if active_lyrics { app.accent_color() } else if hot { theme::text() } else { theme::text_dim() };
-        icon_at(ui, center, glyph, if key == "close" { 13.0 } else { 16.0 }, color.gamma_multiply(reveal));
+        let color = if hot { theme::text() } else { theme::text_dim() };
+        icon_at(ui, center, glyph, if key == "close" || key == "full" { 13.0 } else { 16.0 }, color.gamma_multiply(reveal));
         if resp.clicked() {
             match key {
                 "prev" if enabled => app.prev(),
                 "next" if enabled => app.next(),
-                "lyrics" => app.mini.lyrics = !app.mini.lyrics,
+                "full" => app.actions.push(Action::Mini(false)),
                 "card" => app.mini.set_card(&ctx, !in_card),
                 "close" => close_window(app, &ctx),
                 _ => {}
