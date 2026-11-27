@@ -6,6 +6,9 @@
 ;   iscc /DArm64 installer\ytm-rs.iss  ->  ytm-rs-setup-<version>-arm64.exe
 
 #define AppName "ytm-rs"
+; What people see: the Start menu, Settings › Apps, the wizard. AppName stays the
+; folder and file names, which the updater and older installs go by.
+#define AppTitle "YouTube Music"
 ; A nightly build passes its own: iscc /DAppVersion=0.2.34-nightly.20261110
 #ifndef AppVersion
   #define AppVersion "0.4.1"
@@ -23,13 +26,15 @@
 
 [Setup]
 AppId={{6E0B7C4A-2D1F-4C8E-9B3A-7F5D1E2A9C40}
-AppName={#AppName}
+AppName={#AppTitle}
 AppVersion={#AppVersion}
 AppPublisher=grapedjuice
 AppPublisherURL=https://github.com/grapedjuice/ytm-rs
 AppSupportURL=https://github.com/grapedjuice/ytm-rs/issues
 DefaultDirName={autopf}\{#AppName}
-DefaultGroupName={#AppName}
+DefaultGroupName={#AppTitle}
+; Not the ytm-rs folder an older install used: its shortcuts go (see [InstallDelete]).
+UsePreviousGroup=no
 DisableProgramGroupPage=yes
 ; Per-user install by default (no UAC prompt); the user can pick all-users instead.
 PrivilegesRequired=lowest
@@ -61,9 +66,18 @@ Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
-Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{group}\{#AppTitle}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\Uninstall {#AppTitle}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#AppTitle}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+
+[InstallDelete]
+; The shortcuts an install from before the rename made, and the app's own copy of one.
+Type: files; Name: "{autoprograms}\{#AppName}\{#AppName}.lnk"
+Type: files; Name: "{autoprograms}\{#AppName}\Uninstall {#AppName}.lnk"
+Type: dirifempty; Name: "{autoprograms}\{#AppName}"
+Type: files; Name: "{userprograms}\{#AppName}\{#AppName}.lnk"
+Type: dirifempty; Name: "{userprograms}\{#AppName}"
+Type: files; Name: "{autodesktop}\{#AppName}.lnk"
 
 [Registry]
 ; ytm-rs:// links (jam invites). HKA is HKCU for per-user installs, HKLM for all-users.
@@ -77,8 +91,8 @@ Root: HKA; Subkey: "Software\Classes\ytm-rs\shell\open\command"; ValueType: stri
 ; Installers downloaded by the in-app updater.
 Type: filesandordirs; Name: "{userappdata}\ytm-rs\data\updates"
 ; The app's own Start menu shortcut on an all-users install, for a custom app icon.
-Type: files; Name: "{userprograms}\{#AppName}\{#AppName}.lnk"
-Type: dirifempty; Name: "{userprograms}\{#AppName}"
+Type: files; Name: "{userprograms}\{#AppTitle}\{#AppTitle}.lnk"
+Type: dirifempty; Name: "{userprograms}\{#AppTitle}"
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppTitle}}"; Flags: nowait postinstall skipifsilent
