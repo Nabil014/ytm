@@ -508,6 +508,11 @@ settings-update-downloading = Downloading { $version }… { $percent }%
 settings-update-ready = Version { $version } is ready. It installs when you close ytm-rs.
 settings-update-available = Version { $version } is out. { $step }
 settings-update-failed = Couldn't check for updates: { $error }
+settings-upstream = Original project
+settings-upstream-current = Up to date with the original project's { $version }.
+settings-upstream-available = The original project released { $version }. It isn't installed on its own, since it doesn't have your changes: merge it into your fork and publish your version.
+settings-upstream-see = See
+settings-upstream-toast = The original project released { $version }
 settings-update-rate-limited = { $minutes ->
     [one] GitHub is limiting update checks from your network. Try again in { $minutes } minute.
    *[other] GitHub is limiting update checks from your network. Try again in { $minutes } minutes.

@@ -839,6 +839,8 @@ pub struct App {
     update_announced: bool,
     /// The last version the .deb copy said was out, so it says so once per version.
     update_seen: Option<String>,
+    /// The original project's release last announced, so it's announced once.
+    upstream_seen: Option<String>,
     /// Release notes dialog (update ready, or "See all notes").
     notes_dialog: Option<notes::NotesDialog>,
     /// Version whose "Updated to" card is showing, on the first launch after an update.
@@ -1150,6 +1152,7 @@ impl App {
             update_checked: None,
             update_announced: false,
             update_seen: get("update_seen"),
+            upstream_seen: get("upstream_seen"),
             notes_dialog: None,
             // First launch of a newer version than last time: show what changed.
             // YTM_WHATS_NEW=1 shows the card for this version regardless.
@@ -2356,6 +2359,9 @@ impl eframe::App for App {
         // Pretend versions (dev hook) mustn't decide the real "what's new".
         if std::env::var_os("YTM_UPDATE_AS").is_none() {
             storage.set_string("last_version", crate::update::current_version());
+        }
+        if let Some(v) = &self.upstream_seen {
+            storage.set_string("upstream_seen", v.clone());
         }
         if let Some(v) = &self.update_seen {
             storage.set_string("update_seen", v.clone());

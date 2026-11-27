@@ -444,6 +444,11 @@ settings-update-downloading = Descargando { $version }… { $percent }%
 settings-update-ready = La versión { $version } está lista. Se instala al cerrar ytm-rs.
 settings-update-available = La versión { $version } está disponible. { $step }
 settings-update-failed = No se pudieron buscar actualizaciones: { $error }
+settings-upstream = Proyecto original
+settings-upstream-current = Al día con la versión { $version } del proyecto original.
+settings-upstream-available = El proyecto original publicó la versión { $version }. No se instala sola porque no tiene tus cambios: súmala a tu fork y publica tu versión.
+settings-upstream-see = Ver
+settings-upstream-toast = El proyecto original publicó la versión { $version }
 settings-update-rate-limited = { $minutes ->
     [one] GitHub está limitando las búsquedas de actualizaciones desde tu red. Inténtalo de nuevo en { $minutes } minuto.
    *[other] GitHub está limitando las búsquedas de actualizaciones desde tu red. Inténtalo de nuevo en { $minutes } minutos.
