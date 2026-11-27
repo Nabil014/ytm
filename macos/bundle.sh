@@ -1,10 +1,13 @@
 #!/bin/sh
-# Make ytm-rs.app from a built binary:
+# Make "YouTube Music.app" from a built binary:
 #   macos/bundle.sh target/release/ytm-rs 0.2.24 out [portable]
 # With `portable`, the app keeps its data in a folder beside itself (see portable.txt).
-# The app is signed ad hoc (there's no Developer ID), so macOS asks before its first
-# launch: right-click it and pick Open, or run `xattr -dr com.apple.quarantine ytm-rs.app`.
+# The app is signed with the self-signed "YouTube Music Local" certificate from the login
+# keychain (YTM_SIGN_IDENTITY picks another), so the Keychain keeps trusting it across
+# rebuilds. Without that certificate it falls back to an ad hoc signature, and the
+# Keychain asks again after every rebuild.
 set -e
+identity=${YTM_SIGN_IDENTITY:-YouTube Music Local}
 
 bin=$1
 version=$2
@@ -13,7 +16,7 @@ kind=$4
 [ -n "$bin" ] && [ -n "$version" ] && [ -n "$out" ] || { echo "usage: $0 <binary> <version> <out dir>"; exit 1; }
 here=$(cd "$(dirname "$0")" && pwd)
 icon="$here/../assets/icon/icon.png"
-app="$out/ytm-rs.app"
+app="$out/YouTube Music.app"
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
@@ -35,5 +38,11 @@ iconutil -c icns "$set" -o "$app/Contents/Resources/ytm-rs.icns"
 # Before signing: the signature seals everything in Resources.
 [ "$kind" = portable ] && cp "$here/portable.txt" "$app/Contents/Resources/portable.txt"
 
-codesign --force --sign - "$app"
+if security find-certificate -c "$identity" >/dev/null 2>&1; then
+    codesign --force --sign "$identity" "$app"
+    echo "Signed with \"$identity\""
+else
+    echo "warning: no \"$identity\" certificate in the keychain, signing ad hoc" >&2
+    codesign --force --sign - "$app"
+fi
 echo "Made $app"
