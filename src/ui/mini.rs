@@ -484,6 +484,8 @@ pub struct Mini {
     pub on_minimize: bool,
     /// The full window going to the background opens the mini player.
     pub on_blur: bool,
+    /// Those two only while music is playing.
+    pub auto_only_playing: bool,
     /// The window was minimized last frame (to see it happen).
     was_minimized: bool,
     /// When the full window lost the focus, while it stays without it.
@@ -572,6 +574,7 @@ impl Mini {
             pill_extended: get("mini_pill_extended").is_some_and(|v| v == "1"),
             on_minimize: get("mini_on_minimize").is_some_and(|v| v == "1"),
             on_blur: get("mini_on_blur").is_some_and(|v| v == "1"),
+            auto_only_playing: get("mini_auto_only_playing").is_none_or(|v| v == "1"),
             was_minimized: false,
             blur_since: None,
             unminimizing: None,
@@ -749,6 +752,7 @@ impl Mini {
         storage.set_string("mini_pill_extended", if self.pill_extended { "1" } else { "0" }.into());
         storage.set_string("mini_on_minimize", if self.on_minimize { "1" } else { "0" }.into());
         storage.set_string("mini_on_blur", if self.on_blur { "1" } else { "0" }.into());
+        storage.set_string("mini_auto_only_playing", if self.auto_only_playing { "1" } else { "0" }.into());
         storage.set_string("mini_cover_blur", self.cover_blur.to_string());
         storage.set_string("mini_cover_opacity", self.cover_opacity.to_string());
         let strip_key = if pill_active() { "mini_pill_window" } else { "mini_window" };
@@ -870,7 +874,7 @@ impl Mini {
     /// Whether the full window should go to the mini player by itself now: it was just
     /// minimized (with "On minimize"), or it has been in the background a moment (with
     /// "On losing focus"). `quiet`: the window is in the tray, full screen or busy with a
-    /// sign-in, when neither applies.
+    /// sign-in, or nothing is playing with "Only while playing", when neither applies.
     pub fn auto_open(&mut self, ctx: &egui::Context, now: f64, quiet: bool) -> bool {
         let (minimized, focused) = ctx.input(|i| (i.viewport().minimized == Some(true), i.viewport().focused));
         let just_minimized = minimized && !self.was_minimized;

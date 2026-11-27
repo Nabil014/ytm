@@ -3170,6 +3170,12 @@ fn settings_mini(app: &mut App, ui: &mut Ui) {
             toggle(ui, &mut app.mini.on_blur, tr!("settings-mini-on-blur"));
         });
         divider(ui);
+        ui.add_enabled_ui(app.mini.on_minimize || app.mini.on_blur, |ui| {
+            setting_row(ui, tr!("settings-mini-auto-only-playing"), Some(tr!("settings-mini-auto-only-playing-desc")), |ui| {
+                toggle(ui, &mut app.mini.auto_only_playing, tr!("settings-mini-auto-only-playing"));
+            });
+        });
+        divider(ui);
         setting_row(ui, tr!("settings-keep-on-top"), Some(tr!("settings-keep-on-top-desc")), |ui| {
             let mut on = app.mini.pinned;
             if toggle(ui, &mut on, tr!("settings-keep-on-top")).changed() {
