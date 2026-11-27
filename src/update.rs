@@ -59,9 +59,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
 
-const ALL_RELEASES: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases";
-const BY_TAG: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases/tags/v";
-pub const RELEASES: &str = "https://github.com/grapedjuice/ytm-rs/releases";
+const ALL_RELEASES: &str = "https://api.github.com/repos/Nabil014/ytm/releases";
+const BY_TAG: &str = "https://api.github.com/repos/Nabil014/ytm/releases/tags/v";
+pub const RELEASES: &str = "https://github.com/Nabil014/ytm/releases";
 
 /// The first argument of the staged helper (see [`apply_main`]).
 const APPLY_FLAG: &str = "--apply-update";
@@ -936,7 +936,15 @@ fn open_dmg(dmg: &Path, dir: &Path) -> anyhow::Result<PathBuf> {
     std::fs::create_dir_all(&mnt)?;
     let attached = std::process::Command::new("hdiutil").args(["attach", "-nobrowse", "-readonly", "-noautoopen", "-quiet", "-mountpoint"]).arg(&mnt).arg(dmg).status()?;
     anyhow::ensure!(attached.success(), "couldn't open {}", dmg.display());
-    let copied = std::process::Command::new("ditto").arg(mnt.join("ytm-rs.app")).arg(dir.join("ytm-rs.app")).status();
+    // The bundle's name follows macos/bundle.sh ("YouTube Music.app"; "ytm-rs.app" before):
+    // the image's one real .app, not the Applications link beside it.
+    let bundle = std::fs::read_dir(&mnt).ok().into_iter().flatten().flatten().map(|e| e.path()).find(|p| {
+        p.extension().is_some_and(|x| x == "app") && std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir())
+    });
+    let copied = match bundle {
+        Some(b) => std::process::Command::new("ditto").arg(b).arg(dir.join("ytm-rs.app")).status(),
+        None => Err(std::io::Error::other("no app in the disk image")),
+    };
     let _ = std::process::Command::new("hdiutil").args(["detach", "-quiet"]).arg(&mnt).status();
     let exe = dir.join("ytm-rs.app/Contents/MacOS/ytm-rs");
     anyhow::ensure!(copied.is_ok_and(|s| s.success()) && exe.exists(), "couldn't copy the app out of {}", dmg.display());
