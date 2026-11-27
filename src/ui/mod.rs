@@ -1833,6 +1833,10 @@ impl eframe::App for App {
                 }
             }
         }
+        let quiet = self.in_tray || self.fullscreen || self.signing_in.load(std::sync::atomic::Ordering::Relaxed);
+        if self.mini.auto_open(ctx, now, quiet) {
+            self.mini.request(true);
+        }
         if let Some(on) = self.mini.take_request() {
             self.set_mini(ctx, on, now);
         }
