@@ -2256,6 +2256,14 @@ impl eframe::App for App {
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.zoom = ctx.zoom_factor();
+        // Without this, "On minimize" never sees it and "On losing focus" would shrink
+        // a window that's in the Dock.
+        #[cfg(target_os = "macos")]
+        if let Some(minimized) = titlebar::miniaturized()
+            && let Some(vp) = raw.viewports.get_mut(&raw.viewport_id)
+        {
+            vp.minimized = Some(minimized);
+        }
         dev::dev_script(ctx, raw);
         row_drag::note_pointer(ctx, &raw.events);
         // Dev hook: YTM_LOG_WHEEL=1 logs the wheel events the window sends.

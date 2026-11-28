@@ -800,6 +800,13 @@ pub fn set_view(ns_view: *mut std::ffi::c_void) {
     mac::init(ns_view);
 }
 
+/// macOS: whether the main window is in the Dock. egui only asks at launch (asking
+/// through winit every frame can deadlock, egui#3494), so the app asks the window.
+#[cfg(target_os = "macos")]
+pub fn miniaturized() -> Option<bool> {
+    mac::miniaturized()
+}
+
 #[cfg(target_os = "macos")]
 mod mac {
     use std::sync::atomic::{AtomicPtr, Ordering};
@@ -812,6 +819,16 @@ mod mac {
 
     pub fn init(ns_view: *mut std::ffi::c_void) {
         VIEW.store(ns_view, Ordering::Relaxed);
+    }
+
+    pub fn miniaturized() -> Option<bool> {
+        let ptr = VIEW.load(Ordering::Relaxed);
+        if ptr.is_null() || MainThreadMarker::new().is_none() {
+            return None;
+        }
+        // SAFETY: as in `sync`.
+        let view = unsafe { &*(ptr as *const NSView) };
+        view.window().map(|w| w.isMiniaturized())
     }
 
     /// Put the traffic lights' left edge at `left` and their middle `center_y` down from
