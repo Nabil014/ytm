@@ -807,6 +807,12 @@ pub fn miniaturized() -> Option<bool> {
     mac::miniaturized()
 }
 
+/// macOS: make the main window see-through, or not. Whether it could.
+#[cfg(target_os = "macos")]
+pub fn set_veiled(on: bool) -> bool {
+    mac::set_veiled(on)
+}
+
 #[cfg(target_os = "macos")]
 mod mac {
     use std::sync::atomic::{AtomicPtr, Ordering};
@@ -829,6 +835,18 @@ mod mac {
         // SAFETY: as in `sync`.
         let view = unsafe { &*(ptr as *const NSView) };
         view.window().map(|w| w.isMiniaturized())
+    }
+
+    pub fn set_veiled(on: bool) -> bool {
+        let ptr = VIEW.load(Ordering::Relaxed);
+        if ptr.is_null() || MainThreadMarker::new().is_none() {
+            return false;
+        }
+        // SAFETY: as in `sync`.
+        let view = unsafe { &*(ptr as *const NSView) };
+        let Some(window) = view.window() else { return false };
+        window.setAlphaValue(if on { 0.0 } else { 1.0 });
+        true
     }
 
     /// Put the traffic lights' left edge at `left` and their middle `center_y` down from
@@ -891,19 +909,23 @@ mod mac {
     /// Change the window's style, the app's area kept the size it was: the strip coming
     /// or going would otherwise take its height from it, or add it, with the window's
     /// outside the same (the mini player sized to fit its strip would lose a row). The
-    /// top edge stays put.
+    /// top edge stays put. Some macOS versions keep the app's area themselves and the
+    /// window's bottom edge instead (macOS 27), which moved the window by the strip's
+    /// height at every switch: so the top is put back from where it was, either way.
     fn set_mask(window: &NSWindow, mask: NSWindowStyleMask) {
         let content = || window.contentView().map(|v| v.frame().size.height);
-        let before = content();
+        let (before, frame) = (content(), window.frame());
+        let top = frame.origin.y + frame.size.height;
         window.setStyleMask(mask);
+        let mut f = window.frame();
         if let (Some(before), Some(after)) = (before, content()) {
-            let lost = before - after;
-            if lost.abs() > 0.5 {
-                let mut f = window.frame();
-                f.origin.y -= lost;
-                f.size.height += lost;
-                window.setFrame_display(f, true);
-            }
+            f.size.height += before - after;
+        }
+        // AppKit's y goes up from the screen's bottom.
+        f.origin.y = top - f.size.height;
+        let now = window.frame();
+        if (f.origin.y - now.origin.y).abs() > 0.5 || (f.size.height - now.size.height).abs() > 0.5 {
+            window.setFrame_display(f, true);
         }
     }
 

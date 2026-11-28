@@ -492,6 +492,10 @@ pub struct Mini {
     blur_since: Option<f64>,
     /// Minimized with "On minimize": brought back first, then the mini player once it's up.
     unminimizing: Option<f64>,
+    /// macOS: the window is see-through since then, while it comes back from the Dock as
+    /// the full window to become the mini player (it comes back black: nothing is drawn
+    /// while it's in the Dock).
+    veiled: Option<f64>,
     /// How blurred the card's cover background is, 0–10 (0: sharp).
     pub cover_blur: f32,
     /// How visible the card's cover background is, in percent.
@@ -578,6 +582,7 @@ impl Mini {
             was_minimized: false,
             blur_since: None,
             unminimizing: None,
+            veiled: None,
             cover_blur: get("mini_cover_blur").and_then(|v| v.parse::<f32>().ok()).unwrap_or(3.0).clamp(0.0, 10.0),
             cover_opacity: get("mini_cover_opacity").and_then(|v| v.parse::<f32>().ok()).unwrap_or(69.0).clamp(0.0, 100.0),
             cover_tex: None,
@@ -896,6 +901,10 @@ impl Mini {
             return false;
         }
         if self.on_minimize && just_minimized {
+            #[cfg(target_os = "macos")]
+            if titlebar::set_veiled(true) {
+                self.veiled = Some(now);
+            }
             ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
             self.unminimizing = Some(now);
             ctx.request_repaint();
@@ -924,6 +933,17 @@ impl Mini {
 
     /// Once a frame: drive a switch, note the strip's place, keep the size limits right.
     pub fn tick(&mut self, ctx: &egui::Context, now: f64) {
+        // Seen again once the mini player is up; or after a while whatever happened, so a
+        // switch that didn't go through never leaves the window invisible.
+        if let Some(since) = self.veiled {
+            if self.showing() || now - since > 2.0 {
+                self.veiled = None;
+                #[cfg(target_os = "macos")]
+                titlebar::set_veiled(false);
+            } else {
+                ctx.request_repaint_after(Duration::from_millis(16));
+            }
+        }
         let scale = ctx.input(|i| i.viewport().native_pixels_per_point);
         // winit keeps the limits in pixels: again after a move to another scale or a zoom.
         if self.limits_scale.is_some_and(|s| s != ctx.pixels_per_point()) && self.switch.is_none() {
