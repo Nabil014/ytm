@@ -402,7 +402,11 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
         ui.add_space(8.0);
         let logo = app.look().app.top_bar.clone();
         let text_r = if logo.logo_text.is_empty() {
-            ui.label(egui::RichText::new("Music").font(theme::bold(22.0)).color(theme::text())).rect
+            // The name ends in a dot the icon's red, whatever the theme's accent.
+            let face = theme::weighted(crate::preset::Weight::ExtraBold, 23.0);
+            let name = ui.label(egui::RichText::new("Ymusic").font(face.clone()).color(theme::text())).rect;
+            let dot = ui.label(egui::RichText::new(".").font(face).color(theme::RED)).rect;
+            name.union(dot)
         } else {
             logo_name(ui, &logo, app.accent_color())
         };
@@ -768,16 +772,28 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) {
             }
             ui.add_space(10.0);
         }
-        if icon_button(ui, icon::CHEVRON_LEFT, 20.0, crate::tr!("nav-back"), false).clicked() {
+        // Back, forward and reload share one pill, laid behind them once their room is known.
+        let pill_bg = ui.painter().add(egui::Shape::Noop);
+        ui.add_space(3.0);
+        let back = icon_button(ui, icon::CHEVRON_LEFT, 20.0, crate::tr!("nav-back"), false);
+        if back.clicked() {
             app.nav_back(ui.ctx());
         }
         if icon_button(ui, icon::CHEVRON_RIGHT, 20.0, crate::tr!("nav-forward"), false).clicked() {
             app.nav_forward();
         }
-        if refresh_button(ui).clicked() {
+        let reload = refresh_button(ui);
+        if reload.clicked() {
             app.refresh();
         }
-        ui.add_space(12.0);
+        ui.add_space(3.0);
+        let pill = back.rect.union(reload.rect).expand2(vec2(3.0, 3.0));
+        let pill_r = (pill.height() / 2.0).min(14.0);
+        ui.painter().set(
+            pill_bg,
+            egui::epaint::RectShape::new(pill, pill_r, theme::glass(0.05), egui::Stroke::new(1.0, theme::glass(0.07)), egui::StrokeKind::Inside),
+        );
+        ui.add_space(14.0);
 
         // Room for the account button, and the window buttons when they're over this row;
         // in a narrow window the box gives way rather than run under them.
@@ -834,7 +850,19 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) {
         let search_icon = if sl.accent_icon { app.accent_color() } else { theme::text_dim() };
         icon_at(ui, pos2(rect.left() + 22.0, rect.center().y), icon::SEARCH, 17.0, search_icon);
         let clearable = !app.search_text.is_empty();
-        let inner = Rect::from_min_max(pos2(rect.left() + 42.0, rect.top() + 4.0), pos2(rect.right() - if clearable { 78.0 } else { 46.0 }, rect.bottom() - 4.0));
+        // The shortcut that focuses the box, at its end while it's empty and idle.
+        let hint = (!clearable && !app.search_focused && rect.width() >= 360.0).then(|| {
+            let keys = if cfg!(target_os = "macos") { "⌘ F" } else { "Ctrl F" };
+            let g = ui.painter().layout_no_wrap(keys.to_owned(), theme::semibold(11.5), theme::text_dim());
+            let r = Rect::from_min_max(pos2(rect.right() - 46.0 - g.size().x - 14.0, rect.center().y - 11.0), pos2(rect.right() - 46.0, rect.center().y + 11.0));
+            (g, r)
+        });
+        let end_room = if clearable { 78.0 } else { hint.as_ref().map_or(46.0, |(_, r)| rect.right() - r.left() + 6.0) };
+        let inner = Rect::from_min_max(pos2(rect.left() + 42.0, rect.top() + 4.0), pos2(rect.right() - end_room, rect.bottom() - 4.0));
+        if let Some((g, r)) = hint {
+            ui.painter().rect_stroke(r, 7.0, egui::Stroke::new(1.0, theme::glass(0.14)), egui::StrokeKind::Inside);
+            ui.painter().galley(r.center() - g.size() / 2.0, g, theme::text_dim());
+        }
         // Up and Down walk the suggestions (past either end back to what was typed). Taken
         // before the box sees them, where they'd move the caret. Only bare arrows (Shift
         // selects text), and only suggestions for what's typed now, not ones still being replaced.
