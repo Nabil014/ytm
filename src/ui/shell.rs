@@ -396,7 +396,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
         ui.add_space(8.0);
         ui.multiply_opacity(a);
         let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
-        ui.painter().circle_filled(r.center(), 16.0, theme::RED);
+        ui.painter().circle_filled(r.center(), 16.0, Color32::RED);
         ui.painter().circle_stroke(r.center(), 9.5, egui::Stroke::new(1.6, Color32::WHITE));
         widgets::play_triangle(ui, r.center() + vec2(0.5, 0.0), 4.6, Color32::WHITE);
         ui.add_space(8.0);
@@ -404,8 +404,8 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
         let text_r = if logo.logo_text.is_empty() {
             // The name ends in a dot the icon's red, whatever the theme's accent.
             let face = theme::weighted(crate::preset::Weight::ExtraBold, 23.0);
-            let name = ui.label(egui::RichText::new("Ymusic").font(face.clone()).color(theme::text())).rect;
-            let dot = ui.label(egui::RichText::new(".").font(face).color(theme::RED)).rect;
+            let name = ui.label(egui::RichText::new("music").font(face.clone()).color(theme::text())).rect;
+            let dot = ui.label(egui::RichText::new(".").font(face).color(Color32::RED)).rect;
             name.union(dot)
         } else {
             logo_name(ui, &logo, app.accent_color())
